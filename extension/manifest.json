@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"ChatGPT 专用自适应下载器","version":"1.0.0","description":"按真实吞吐量选择下载策略，在已登录页面中读取用户选择的附件并直接写入磁盘。","minimum_chrome_version":"116","permissions":["activeTab","scripting","storage","webRequest"],"host_permissions":["https://chatgpt.com/*"],"background":{"service_worker":"background.js"},"action":{"default_popup":"popup.html","default_title":"ChatGPT 自适应下载"}}

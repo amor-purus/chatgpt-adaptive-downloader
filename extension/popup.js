@@ -1,0 +1,1 @@
+'use strict';const b=document.getElementById('arm'),m=document.getElementById('message');b.addEventListener('click',async()=>{b.disabled=true;try{const r=await chrome.runtime.sendMessage({type:'arm'});m.textContent=r?.text||'初始化未确认。';}catch{m.textContent='无法联系扩展后台，请重新加载扩展。';}finally{b.disabled=false;}});
