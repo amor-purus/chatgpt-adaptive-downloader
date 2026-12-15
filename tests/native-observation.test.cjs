@@ -1,0 +1,12 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),{begin,add,summary}=require('../extension/native-observation-core.js');
+const n=(fp='A',id='n1',at=1100,document='yes')=>({kind:'network',fp,id,at,document,type:'other'});
+const d=(fp='A',id=1,at=1200)=>({kind:'download',fp,id,at,state:'in_progress'});
+const start=()=>begin(1000,{});
+test('native event before network event still correlates',()=>{const s=start();add(s,d());add(s,n());a.equal(summary(s,2000).association,'exact-url-candidate');a.equal(summary(s,2000).pairs,1);});
+test('different URL never matches despite temporal proximity',()=>{const s=start();add(s,n());add(s,d('B'));a.equal(summary(s,2000).association,'unresolved');});
+test('matching URL without verified document remains unresolved',()=>{const s=start();add(s,n('A','n1',1100,'unknown'));add(s,d());a.equal(summary(s,2000).pairs,0);});
+test('duplicate events deduplicate but distinct native downloads are ambiguous',()=>{const s=start();add(s,n());add(s,d());add(s,d());a.equal(summary(s,2000).pairs,1);add(s,d('A',2));a.equal(summary(s,2000).association,'ambiguous');});
+test('multiple network events conservatively ambiguous',()=>{const s=start();add(s,n());add(s,n('B','n2'));add(s,d());a.equal(summary(s,2000).association,'ambiguous');});
+test('outside window and distant time excluded',()=>{const s=start();add(s,n());add(s,d('A',1,999));add(s,d('A',2,62000));add(s,d('A',3,17000));a.equal(summary(s,20000).pairs,0);a.equal(summary(s,62000).status,'expired');});
+test('bounded storage overflow prevents unique association',()=>{const s=start();add(s,n());for(let i=0;i<13;i++)add(s,d('A',i));a.equal(s.downloads.length,12);a.equal(summary(s,2000).association,'ambiguous');});
+test('summary contains no fingerprints or IDs',()=>{const s=start();add(s,n('SECRET_FINGERPRINT','private_id'));add(s,d('SECRET_FINGERPRINT'));const out=JSON.stringify(summary(s,2000));a(!out.includes('SECRET_FINGERPRINT'));a(!out.includes('private_id'));});
