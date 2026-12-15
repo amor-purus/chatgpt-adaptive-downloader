@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "ChatGPT 附件路径只读探针（研究）",
+  "version": "1.0.16",
+  "description": "只检查一次用户右键选择的控件结构，不发起下载。",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "minimum_chrome_version": "116"
+}
