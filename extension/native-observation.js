@@ -1,4 +1,4 @@
-/* Independent observation path; no downloads.search/pause/resume/cancel calls. */
+/* Read-only observation and explicit bounded readback; no pause/resume/cancel calls. */
 'use strict';
 const OBS='native-observation-v1';
 let observerErrors=0;
@@ -9,12 +9,14 @@ async function obsSet(s){await chrome.storage.session.set({[OBS]:s});}
 function obsCandidate(raw){const c=CGGopeed.candidate(raw);return c&&new URL(c.url).searchParams.get('cd')==='attachment'?c.url:null;}
 async function obsFingerprint(url,salt){const data=new TextEncoder().encode(salt+'\n'+url);const hash=await crypto.subtle.digest('SHA-256',data);return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('');}
 function safeCandidate(raw){try{return obsCandidate(raw);}catch{return null;}}
-function classifyItem(item){const raw=safeCandidate(item.url),final=safeCandidate(item.finalUrl);return {raw,original:CGNativeObservation.classify(item.url,!!raw),final:CGNativeObservation.classify(item.finalUrl,!!final)};}
+function classifyItem(item){const raw=safeCandidate(item.url),final=safeCandidate(item.finalUrl);return {raw,finalRaw:final,original:CGNativeObservation.classify(item.url,!!raw),final:CGNativeObservation.classify(item.finalUrl,!!final)};}
 async function recordCreated(s,item,received){const stats=s.createdStats;const c=classifyItem(item),started=Date.parse(item.startTime);
  let issue=!Number.isFinite(started)?'badTime':started<s.start||started>s.until?'outside':!Number.isInteger(item.id)?'badId':null;
  CGNativeObservation.count(stats,c.original,c.final,issue);
- if(issue||!c.raw)return;
- try{const fp=await obsFingerprint(c.raw,s.scope.salt);CGNativeObservation.add(s,{kind:'download',id:item.id,fp,at:started,state:['in_progress','interrupted','complete'].includes(item.state)?item.state:'unknown'});}catch{stats.hashError=Math.min(9999,stats.hashError+1);}
+ if(issue||(!c.raw&&!c.finalRaw))return;
+ try{const fp=c.raw?await obsFingerprint(c.raw,s.scope.salt):null;
+ const finalFp=c.finalRaw?(c.raw===c.finalRaw?fp:await obsFingerprint(c.finalRaw,s.scope.salt)):null;
+ CGNativeObservation.add(s,{kind:'download',id:item.id,fp,finalFp,at:started,state:['in_progress','interrupted','complete'].includes(item.state)?item.state:'unknown'});}catch{stats.hashError=Math.min(9999,stats.hashError+1);}
 }
 function observeCreated(item){const received=Date.now();void obsSerial(async()=>{const s=await obsGet();if(!s||received<s.start||received>s.until)return;await recordCreated(s,item,received);await obsSet(s);}).catch(()=>{observerErrors=Math.min(9999,observerErrors+1);});}
 function observeNetwork(d){const received=Date.now();void obsSerial(async()=>{const s=await obsGet();if(!s||received>s.until||d.tabId!==s.scope.tabId||d.frameId!==0||d.method!=='GET'||d.initiator!=='https://chatgpt.com')return;const raw=obsCandidate(d.url);if(!raw)return;const at=Number.isFinite(d.timeStamp)?d.timeStamp:received;const fp=await obsFingerprint(raw,s.scope.salt);CGNativeObservation.add(s,{kind:'network',id:d.requestId,fp,at,type:d.type==='xmlhttprequest'?'xmlhttprequest':'other',document:s.scope.docId&&d.documentId?(s.scope.docId===d.documentId?'yes':'no'):'unknown'});await obsSet(s);}).catch(()=>{});}
@@ -37,7 +39,7 @@ async function observationCrossCheck(){
  // Explicit user action: bounded to this observation window; no historical scan, no raw output.
  const upper=Math.min(Date.now(),s.until);
  const items=await chrome.downloads.search({startedAfter:new Date(s.start).toISOString(),startedBefore:new Date(upper).toISOString(),limit:20});
- const shadow=CGNativeObservation.begin(s.start,s.scope);shadow.network=s.network.slice();shadow.overflow=s.overflow;
+ const shadow=CGNativeObservation.begin(s.start,s.scope);shadow.network=s.network.slice();shadow.overflow=s.overflow||items.length>=20;
  for(const item of items){await recordCreated(shadow,item,upper);}
  return {ok:true,summary:(await observationResult()).summary,crossCheck:{...CGNativeObservation.summary(shadow,upper),limitReached:items.length>=20}};
 }

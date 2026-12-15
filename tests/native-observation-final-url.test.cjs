@@ -1,0 +1,10 @@
+const {test}=require('node:test'),a=require('node:assert/strict'),{begin,add,summary}=require('../extension/native-observation-core.js');
+const base=()=>{const s=begin(1000,{});add(s,{kind:'network',id:'n1',fp:'A',at:2000,type:'other',document:'yes'});return s;};
+const d=(id,fp,finalFp,at=2500)=>({kind:'download',id,fp,finalFp,at,state:'in_progress'});
+test('original H final A: final-only fingerprint can correlate',()=>{const s=base();add(s,d(1,null,'A'));const r=summary(s,3000);a.equal(r.association,'exact-url-candidate');a.equal(r.matchVia,'final');a.equal(r.deltaMs,500);});
+test('identical original and final count as one candidate',()=>{const s=base();add(s,d(1,'A','A'));const r=summary(s,3000);a.equal(r.pairs,1);a.equal(r.matchVia,'both');});
+test('unrelated final URL does not establish association',()=>{const s=base();add(s,d(1,null,'B'));a.equal(summary(s,3000).association,'unresolved');});
+test('exact equality outside time threshold stays unresolved and visible',()=>{const s=base();add(s,d(1,null,'A',22000));const r=summary(s,23000);a.equal(r.urlMatches,1);a.equal(r.pairs,0);a.equal(r.deltaMs,20000);a.equal(r.association,'unresolved');});
+test('duplicate matching downloads even outside threshold are ambiguous',()=>{const s=base();add(s,d(1,null,'A'));add(s,d(2,null,'A',22000));a.equal(summary(s,23000).association,'ambiguous');});
+test('same URL without verified document does not form pair',()=>{const s=base();s.network[0].document='unknown';add(s,d(1,null,'A'));a.equal(summary(s,3000).pairs,0);a.equal(summary(s,3000).urlMatches,1);});
+test('final-only fingerprint and ID do not leak via summary',()=>{const s=base();add(s,d('SECRET_ID',null,'SECRET_FP'));const r=JSON.stringify(summary(s,3000));a(!r.includes('SECRET'));});
