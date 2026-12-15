@@ -1,0 +1,16 @@
+'use strict';
+const {test}=require('node:test'),a=require('node:assert/strict'),{decide,compare}=require('../research/native-first-mvp.cjs');
+const base={identityConfirmed:true,userOwnAttachment:true,securityKnownSafe:true,state:'interrupted',failure:'transient-network',canResume:true,noActiveTransfer:true};
+test('already complete means verify existing file, never duplicate',()=>a.equal(decide({...base,state:'complete'}).route,'verify-existing'));
+test('running, even slow, stays native',()=>a.equal(decide({...base,state:'in_progress',slow:true}).route,'leave-native'));
+test('resume option preserves progress without dispatch',()=>{const r=decide(base);a.equal(r.route,'native-resume-option');a.equal(r.dispatch,false);});
+test('not resumable does not authorize alternative',()=>a.equal(decide({...base,canResume:false}).route,'official-interface-review'));
+test('unknown cause and ongoing transfer fail closed',()=>{a.equal(decide({...base,failure:'unknown'}).route,'manual-review');a.equal(decide({...base,canResume:false,noActiveTransfer:false}).route,'manual-review');});
+test('server denial dominates every other signal',()=>{for(const httpStatus of [401,403,429,503])a.equal(decide({...base,httpStatus,state:'complete'}).route,'stop');});
+test('unknown or unsafe task stops',()=>{a.equal(decide({...base,securityKnownSafe:false}).route,'stop');a.equal(decide({...base,securityWarning:true}).route,'stop');a.equal(decide({...base,identityConfirmed:false}).route,'manual-review');});
+test('disk fault is not a reason to change transfer strategy',()=>a.equal(decide({...base,failure:'disk'}).route,'fix-local-condition'));
+test('expired link is not a reason to replay address',()=>a.equal(decide({...base,failure:'expired-link'}).route,'official-interface-review'));
+test('at 50 percent progress a 2x full restart only ties without overhead',()=>{const r=compare({total:1000,received:500,nativeRate:100,alternativeRate:200,nativeOverhead:0,alternativeOverhead:0});a.equal(r.savingSeconds,0);});
+test('at 90 percent progress even 4x restart loses',()=>{const r=compare({total:1000,received:900,nativeRate:100,alternativeRate:400,nativeOverhead:0,alternativeOverhead:0});a.equal(r.savingSeconds,-1.5);});
+test('at zero progress 2x speed can yield conditional gain',()=>{const r=compare({total:1000,received:0,nativeRate:100,alternativeRate:200,nativeOverhead:0,alternativeOverhead:1});a.equal(r.savingSeconds,4);a.equal(r.conditionalOnly,true);});
+test('unknown or invalid inputs never estimate',()=>{a.equal(compare(),null);a.equal(compare({total:1000,received:1001,nativeRate:100,alternativeRate:200,nativeOverhead:0,alternativeOverhead:0}),null);});
