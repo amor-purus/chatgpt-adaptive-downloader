@@ -1,0 +1,14 @@
+profile,pair,first,single_ms,adaptive_ms,single_requests,adaptive_requests,adaptive_peak,adaptive_samples,success_both
+per-response,1,single,974.3,433.1,1,28,4,1/2/4/4/4/4/4/4,true
+per-response,2,adaptive,849.2,379.6,1,28,4,1/2/4/4/4/4/4/4,true
+per-response,3,single,850.5,410.4,1,28,4,1/2/4/4/4/4/4/4,true
+per-response,4,adaptive,813.4,377.9,1,28,4,1/2/4/4/4/4/4/4,true
+shared,1,single,826.2,833.7,1,10,2,1/2/1/1/1/1/1/1,true
+shared,2,adaptive,824.1,809.1,1,10,2,1/2/1/1/1/1/1/1,true
+shared,3,single,801.8,810.4,1,10,2,1/2/1/1/1/1/1/1,true
+shared,4,adaptive,815.6,824.5,1,10,2,1/2/1/1/1/1/1/1,true
+request-cost,1,single,885.2,923.0,1,28,4,1/2/4/4/4/4/4/4,true
+request-cost,2,adaptive,878.8,926.2,1,28,4,1/2/4/4/4/4/4/4,true
+request-cost,3,single,874.6,931.0,1,28,4,1/2/4/4/4/4/4/4,true
+request-cost,4,adaptive,872.4,940.8,1,28,4,1/2/4/4/4/4/4/4,true
+denied,1,single,2.8,2.6,1,1,1,,false
