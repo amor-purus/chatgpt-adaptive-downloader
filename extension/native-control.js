@@ -5,7 +5,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function ctrlGet(){return (await chrome.storage.session.get(CTRL))[CTRL];}
 async function ctrlSet(j){await chrome.storage.session.set({[CTRL]:j});}
 async function ctrlPending(){return (await ctrlGet())?.pending===true;}
-function safeDanger(item){return item.danger==='safe'||item.danger==='accepted';}
+function safeDanger(item){return item.danger==='safe';}
 async function ctrlSnapshot(identity,salt){
  const items=await chrome.downloads.search({id:identity.id});if(items.length!==1)return null;
  const i=items[0],raw=safeCandidate(i.finalUrl);
@@ -47,10 +47,12 @@ async function runControl(token){
  const j={identity:p.identity,salt:p.salt,pending:true,pause:'unknown',pausedDelta:null,recovery:'unknown',resumeDelta:null};
  // Write recovery journal BEFORE issuing pause. Remains in session if worker is interrupted.
  await ctrlSet(j);
+ let before=null;
+ try{before=await ctrlSnapshot(j.identity,j.salt);}catch{}
+ if(!CGNativeControl.ready(before,j.identity)||Date.now()>p.expires){j.pending=false;j.pause='not-issued';j.recovery='not-needed';await ctrlSet(j);return report(j);}
+ let pauseAcknowledged=false;
  try{
-  const before=await ctrlSnapshot(j.identity,j.salt);
-  if(!CGNativeControl.ready(before,j.identity)||Date.now()>p.expires){j.pending=false;j.pause='not-issued';j.recovery='not-needed';await ctrlSet(j);return report(j);}
-  await chrome.downloads.pause(j.identity.id);
+  await chrome.downloads.pause(j.identity.id);pauseAcknowledged=true;
   const a=await ctrlSnapshot(j.identity,j.salt);
   if(CGNativeControl.same(a,j.identity)&&a.state==='in_progress'&&a.paused===true){
    j.pause='confirmed';await ctrlSet(j);await sleep(2500);
@@ -59,7 +61,7 @@ async function runControl(token){
   }else j.pause='unconfirmed';
  }catch{j.pause='error';}
  finally{
-  j.recovery=await recoverControl(j);
+  j.recovery=pauseAcknowledged?await recoverControl(j):'manual';
   j.pending=!['running','complete'].includes(j.recovery);
   await ctrlSet(j);
  }
